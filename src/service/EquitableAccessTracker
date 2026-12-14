@@ -1,0 +1,56 @@
+package service;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import model.Booking;
+import model.BookingStatus;
+import model.WaitlistEntry;
+
+public class EquitableAccessTracker {
+    private static final long FAIRNESS_WINDOW_DAYS = 7L;
+    private static final double WAIT_BONUS_MINUTES_PER_HOUR = 15.0;
+
+    public double computeFairnessScore(
+            WaitlistEntry entry,
+            List<Booking> allBookings,
+            LocalDateTime now) {
+        long recentMinutes = 0L;
+        LocalDateTime cutoff = now.minusDays(FAIRNESS_WINDOW_DAYS);
+
+        if (allBookings != null) {
+            for (Booking b : allBookings) {
+                if (b.getStudentId().equals(entry.getStudentId())
+                        && b.getStatus() != BookingStatus.CANCELED
+                        && !b.getEndTime().isBefore(cutoff)) {
+                    recentMinutes += Math.max(0L, b.getDurationMinutes());
+                }
+            }
+        }
+
+        long waitedMinutes = Math.max(0L, Duration.between(entry.getJoinedAt(), now).toMinutes());
+        double waitBonus = (waitedMinutes / 60.0) * WAIT_BONUS_MINUTES_PER_HOUR;
+        return recentMinutes - waitBonus;
+    }
+
+    public List<WaitlistEntry> rankWaitlist(
+            List<WaitlistEntry> candidates,
+            List<Booking> allBookings,
+            LocalDateTime now) {
+        List<WaitlistEntry> sorted = new ArrayList<>(candidates);
+        Map<String, Double> scores = new HashMap<>();
+        for (WaitlistEntry e : sorted) {
+            scores.put(e.getEntryId(), computeFairnessScore(e, allBookings, now));
+        }
+
+        sorted.sort(Comparator
+                .comparingDouble((WaitlistEntry e) -> scores.getOrDefault(e.getEntryId(), 0.0))
+                .thenComparing(WaitlistEntry::getJoinedAt)
+                .thenComparing(WaitlistEntry::getEntryId));
+        return sorted;
+    }
+}
