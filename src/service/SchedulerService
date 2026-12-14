@@ -3,6 +3,8 @@ package service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,25 +22,183 @@ import storage.ScheduleRepository;
 import storage.StorageException;
 
 public class SchedulerService {
+    private static final double BASE_FAIRNESS_SCORE = 100.0;
+    private static final double NO_SHOW_PENALTY = 25.0;
     private static final long MAX_GENERAL_PC_MINUTES = 180L;
     private static final long MAX_SPECIALIZED_MINUTES = 240L;
 
     private final ScheduleRepository repository;
     private final AuditLogStore auditStore;
-    private final EquitableAccessTracker accessTracker;
 
     private final Map<String, Workstation> workstations = new LinkedHashMap<>();
     private final List<Booking> bookings = new ArrayList<>();
     private final List<WaitlistEntry> waitlist = new ArrayList<>();
+    private final Map<String, Integer> noShowCounts = new HashMap<>();
 
-    public SchedulerService(ScheduleRepository repository, AuditLogStore auditStore) throws StorageException {
+    public SchedulerService(ScheduleRepository repository, AuditLogStore auditStore) {
         this.repository = repository;
         this.auditStore = auditStore;
-        this.accessTracker = new EquitableAccessTracker();
-        reloadFromStorage();
     }
 
-    public void reloadFromStorage() throws StorageException {
+    public void registerWorkstation(Workstation station, String actorId) throws StorageException {
+        if (station == null) {
+            throw new IllegalArgumentException("Workstation cannot be null.");
+        }
+        workstations.put(station.getStationId(), station);
+        logAudit(actorId, "WORKSTATION_REGISTERED",
+                "Registered " + station.getStationId() + " (" + station.getStationCategory() + ")");
+    }
+
+    public List<Workstation> getWorkstations() {
+        return new ArrayList<>(workstations.values());
+    }
+
+    public List<Booking> getBookings() {
+        return new ArrayList<>(bookings);
+    }
+
+    public List<WaitlistEntry> getWaitlist() {
+        return new ArrayList<>(waitlist);
+    }
+
+    public Booking createBooking(String studentId, String stationId, LocalDateTime start, LocalDateTime end)
+            throws SchedulingException, StorageException {
+        Workstation station = workstations.get(stationId);
+        if (station == null) {
+            throw new SchedulingException("Workstation not found: " + stationId);
+        }
+        if (!station.isBookable() || station.getStatus() != WorkstationStatus.AVAILABLE) {
+            throw new SchedulingException("Workstation is unavailable: " + stationId);
+        }
+        if (start == null || end == null || !start.isBefore(end)) {
+            throw new SchedulingException("Booking start time must be before end time.");
+        }
+
+        long minutes = Duration.between(start, end).toMinutes();
+        long maxMinutes = (station instanceof SpecializedStation)
+                ? MAX_SPECIALIZED_MINUTES
+                : MAX_GENERAL_PC_MINUTES;
+        if (minutes <= 0 || minutes > maxMinutes) {
+            throw new SchedulingException("Invalid session duration: " + minutes + " minutes.");
+        }
+
+        for (Booking existing : bookings) {
+            if (existing.getStationId().equals(stationId)
+                    && existing.getStatus() == BookingStatus.CONFIRMED
+                    && existing.overlapsWith(start, end)) {
+                throw new SchedulingException("Time slot conflicts with existing booking " + existing.getBookingId());
+            }
+        }
+
+        String id = "BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        Booking created = new Booking(id, studentId, stationId, start, end, BookingStatus.CONFIRMED);
+        bookings.add(created);
+        logAudit(studentId, "BOOKING_CREATED",
+                "Created booking " + id + " on " + stationId + " [" + start + " to " + end + "]");
+        return created;
+    }
+
+    public WaitlistEntry joinWaitlist(
+            String studentId,
+            String stationId,
+            LocalDateTime start,
+            LocalDateTime end,
+            LocalDateTime joinedAt) throws StorageException {
+        LocalDateTime effectiveJoin = (joinedAt != null) ? joinedAt : LocalDateTime.now();
+        String entryId = "WL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        WaitlistEntry entry = new WaitlistEntry(entryId, studentId, stationId, start, end, effectiveJoin);
+        waitlist.add(entry);
+        logAudit(studentId, "WAITLIST_JOINED",
+                "Joined waitlist " + entryId + " for " + stationId + " [" + start + " to " + end + "]");
+        return entry;
+    }
+
+    public void cancelBooking(String bookingId, String actorId) throws SchedulingException, StorageException {
+        Booking target = findBooking(bookingId);
+        if (target == null) {
+            throw new SchedulingException("Booking not found: " + bookingId);
+        }
+
+        target.setStatus(BookingStatus.CANCELED);
+        logAudit(actorId, "BOOKING_CANCELED",
+                "Canceled booking " + bookingId + " on " + target.getStationId());
+
+        promoteEligibleWaitlistEntry(target.getStationId(), actorId);
+    }
+
+    public void markNoShow(String bookingId, String actorId) throws SchedulingException, StorageException {
+        Booking target = findBooking(bookingId);
+        if (target == null) {
+            throw new SchedulingException("Booking not found: " + bookingId);
+        }
+
+        target.setStatus(BookingStatus.CANCELED);
+        noShowCounts.merge(target.getStudentId(), 1, Integer::sum);
+        logAudit(actorId, "BOOKING_NO_SHOW",
+                "Marked no-show on booking " + bookingId + " for student " + target.getStudentId());
+
+        promoteEligibleWaitlistEntry(target.getStationId(), actorId);
+    }
+
+    public double getStudentFairnessScore(String studentId) {
+        double score = BASE_FAIRNESS_SCORE;
+
+        int noShows = noShowCounts.getOrDefault(studentId, 0);
+        score -= noShows * NO_SHOW_PENALTY;
+
+        long totalBookedMinutes = 0L;
+        for (Booking b : bookings) {
+            if (b.getStudentId().equals(studentId) && b.getStatus() == BookingStatus.CONFIRMED) {
+                totalBookedMinutes += Math.max(0L, b.getDurationMinutes());
+            }
+        }
+        score -= totalBookedMinutes * 0.05;
+        return Math.max(0.0, score);
+    }
+
+    public List<AlternativeSuggestion> suggestAlternatives(
+            String studentId,
+            String preferredStationId,
+            LocalDateTime start,
+            LocalDateTime end,
+            boolean includeOtherStations) {
+        List<AlternativeSuggestion> suggestions = new ArrayList<>();
+        long durationMinutes = Math.max(30L, Duration.between(start, end).toMinutes());
+
+        if (includeOtherStations) {
+            for (Workstation w : workstations.values()) {
+                if (!w.getStationId().equals(preferredStationId)
+                        && w.isBookable()
+                        && w.getStatus() == WorkstationStatus.AVAILABLE
+                        && !hasConflict(w.getStationId(), start, end)) {
+                    suggestions.add(new AlternativeSuggestion(
+                            w.getStationId(), w.getLabel(), w.getZone(),
+                            start, end, "Available workstation in requested time slot"));
+                }
+            }
+        }
+
+        Workstation preferred = workstations.get(preferredStationId);
+        if (preferred != null && preferred.isBookable()) {
+            LocalDateTime shiftedStart = end;
+            LocalDateTime shiftedEnd = shiftedStart.plusMinutes(durationMinutes);
+            if (!hasConflict(preferredStationId, shiftedStart, shiftedEnd)) {
+                suggestions.add(new AlternativeSuggestion(
+                        preferred.getStationId(), preferred.getLabel(), preferred.getZone(),
+                        shiftedStart, shiftedEnd, "Next available slot on preferred workstation"));
+            }
+        }
+
+        return suggestions;
+    }
+
+    public void saveState() throws StorageException {
+        repository.saveWorkstations(workstations);
+        repository.saveBookings(bookings);
+        repository.saveWaitlist(waitlist);
+    }
+
+    public void loadState() throws StorageException {
         workstations.clear();
         bookings.clear();
         waitlist.clear();
@@ -48,196 +208,63 @@ public class SchedulerService {
         waitlist.addAll(repository.loadWaitlist());
     }
 
-    public void seedDefaultStationsIfEmpty(String actorId) throws StorageException {
-        if (!workstations.isEmpty()) {
+    private void promoteEligibleWaitlistEntry(String stationId, String actorId) throws StorageException {
+        List<WaitlistEntry> matching = new ArrayList<>();
+        for (WaitlistEntry w : waitlist) {
+            if (w.getStationId().equals(stationId)) {
+                matching.add(w);
+            }
+        }
+        if (matching.isEmpty()) {
             return;
         }
-        workstations.put("DL-PC-01", new GeneralPc(
-                "DL-PC-01", "Digital Library Terminal 01", "Main Hall",
-                WorkstationStatus.AVAILABLE, "Ubuntu 24.04 LTS", 16));
-        workstations.put("DL-PC-02", new GeneralPc(
-                "DL-PC-02", "Digital Library Terminal 02", "Main Hall",
-                WorkstationStatus.AVAILABLE, "Windows 11 Pro", 16));
-        workstations.put("CAD-WS-01", new SpecializedStation(
-                "CAD-WS-01", "Engineering CAD & Sim Node 01", "Simulation Zone",
-                WorkstationStatus.AVAILABLE, "CAD & Numerical Simulation", "MATLAB / KiCad", true));
 
-        repository.saveWorkstations(workstations);
-        recordAudit(actorId, "SYSTEM_SEED", "Seeded default workstations (DL-PC-01, DL-PC-02, CAD-WS-01)");
-    }
+        matching.sort(Comparator
+                .comparingDouble((WaitlistEntry w) -> -getStudentFairnessScore(w.getStudentId()))
+                .thenComparing(WaitlistEntry::getJoinedAt)
+                .thenComparing(WaitlistEntry::getEntryId));
 
-    public List<Workstation> listWorkstations() {
-        return new ArrayList<>(workstations.values());
-    }
-
-    public List<Booking> listBookings() {
-        return new ArrayList<>(bookings);
-    }
-
-    public List<WaitlistEntry> listWaitlist() {
-        return new ArrayList<>(waitlist);
-    }
-
-    public List<AuditEntry> listAuditEntries() throws StorageException {
-        return auditStore.readAll();
-    }
-
-    public long maxAllowedMinutesFor(Workstation station) {
-        if (station instanceof SpecializedStation) {
-            return MAX_SPECIALIZED_MINUTES;
-        }
-        if (station instanceof GeneralPc) {
-            return MAX_GENERAL_PC_MINUTES;
-        }
-        return MAX_GENERAL_PC_MINUTES;
-    }
-
-    public Booking createBooking(
-            String actorId,
-            String studentId,
-            String stationId,
-            LocalDateTime start,
-            LocalDateTime end) throws StorageException {
-        Workstation station = workstations.get(stationId);
-        if (station == null) {
-            throw new IllegalArgumentException("Unknown workstation ID: " + stationId);
-        }
-        if (!station.isBookable() || station.getStatus() != WorkstationStatus.AVAILABLE) {
-            throw new IllegalStateException("Workstation is not available for booking: " + stationId);
-        }
-        if (start == null || end == null || !start.isBefore(end)) {
-            throw new IllegalArgumentException("Start time must be strictly before end time.");
-        }
-
-        long minutes = Duration.between(start, end).toMinutes();
-        long maxMinutes = maxAllowedMinutesFor(station);
-        if (minutes <= 0 || minutes > maxMinutes) {
-            throw new IllegalArgumentException(
-                    "Invalid duration (" + minutes + " min). Allowed range: 1 to " + maxMinutes + " min.");
-        }
-
-        for (Booking existing : bookings) {
-            if (existing.getStationId().equals(stationId)
-                    && existing.getStatus() == BookingStatus.ACTIVE
-                    && existing.overlapsWith(start, end)) {
-                throw new IllegalStateException(
-                        "Time slot overlaps existing active booking " + existing.getBookingId());
-            }
-        }
-
-        String bookingId = "BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        Booking created = new Booking(bookingId, studentId, stationId, start, end, BookingStatus.ACTIVE);
-        bookings.add(created);
-        repository.saveBookings(bookings);
-        recordAudit(actorId, "BOOKING_CREATED",
-                "Booking " + bookingId + " for student " + studentId + " on " + stationId
-                        + " [" + start + " to " + end + "]");
-        return created;
-    }
-
-    public WaitlistEntry joinWaitlist(
-            String actorId,
-            String studentId,
-            String stationId,
-            LocalDateTime requestedStart,
-            LocalDateTime requestedEnd) throws StorageException {
-        if (!workstations.containsKey(stationId)) {
-            throw new IllegalArgumentException("Unknown workstation ID: " + stationId);
-        }
-        if (requestedStart == null || requestedEnd == null || !requestedStart.isBefore(requestedEnd)) {
-            throw new IllegalArgumentException("Requested start time must be before end time.");
-        }
-
-        String entryId = "WL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        WaitlistEntry entry = new WaitlistEntry(
-                entryId, studentId, stationId, requestedStart, requestedEnd, LocalDateTime.now());
-        waitlist.add(entry);
-        repository.saveWaitlist(waitlist);
-        recordAudit(actorId, "WAITLIST_JOINED",
-                "Student " + studentId + " joined waitlist " + entryId + " for " + stationId);
-        return entry;
-    }
-
-    public Booking cancelBookingAndPromote(String actorId, String bookingId, LocalDateTime now)
-            throws StorageException {
-        Booking target = null;
-        for (Booking b : bookings) {
-            if (b.getBookingId().equals(bookingId)) {
-                target = b;
-                break;
-            }
-        }
-        if (target == null) {
-            throw new IllegalArgumentException("Booking not found: " + bookingId);
-        }
-        if (target.getStatus() != BookingStatus.ACTIVE) {
-            throw new IllegalStateException("Only ACTIVE bookings can be canceled: " + bookingId);
-        }
-
-        target.setStatus(BookingStatus.CANCELED);
-        repository.saveBookings(bookings);
-        recordAudit(actorId, "BOOKING_CANCELED",
-                "Canceled booking " + bookingId + " on " + target.getStationId());
-
-        List<WaitlistEntry> candidates = new ArrayList<>();
-        for (WaitlistEntry w : waitlist) {
-            if (w.getStationId().equals(target.getStationId())) {
-                candidates.add(w);
-            }
-        }
-
-        if (candidates.isEmpty()) {
-            return null;
-        }
-
-        List<WaitlistEntry> ranked = accessTracker.rankWaitlist(candidates, bookings, now);
-        for (WaitlistEntry candidate : ranked) {
-            boolean hasConflict = false;
-            for (Booking existing : bookings) {
-                if (existing.getStationId().equals(candidate.getStationId())
-                        && existing.getStatus() == BookingStatus.ACTIVE
-                        && existing.overlapsWith(candidate.getRequestedStart(), candidate.getRequestedEnd())) {
-                    hasConflict = true;
-                    break;
-                }
-            }
-            if (!hasConflict) {
+        for (WaitlistEntry candidate : matching) {
+            if (!hasConflict(candidate.getStationId(), candidate.getRequestedStart(), candidate.getRequestedEnd())) {
                 waitlist.remove(candidate);
-                repository.saveWaitlist(waitlist);
-
-                String newBookingId = "BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+                String promotedId = "BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
                 Booking promoted = new Booking(
-                        newBookingId,
+                        promotedId,
                         candidate.getStudentId(),
                         candidate.getStationId(),
                         candidate.getRequestedStart(),
                         candidate.getRequestedEnd(),
-                        BookingStatus.ACTIVE);
+                        BookingStatus.CONFIRMED);
                 bookings.add(promoted);
-                repository.saveBookings(bookings);
-                recordAudit(actorId, "WAITLIST_PROMOTED",
-                        "Promoted waitlist " + candidate.getEntryId() + " (" + candidate.getStudentId()
-                                + ") to booking " + newBookingId + " on " + candidate.getStationId());
-                return promoted;
+                logAudit(actorId, "WAITLIST_PROMOTED",
+                        "Promoted " + candidate.getStudentId() + " (" + candidate.getEntryId()
+                                + ") to confirmed booking " + promotedId);
+                return;
+            }
+        }
+    }
+
+    private boolean hasConflict(String stationId, LocalDateTime start, LocalDateTime end) {
+        for (Booking b : bookings) {
+            if (b.getStationId().equals(stationId)
+                    && b.getStatus() == BookingStatus.CONFIRMED
+                    && b.overlapsWith(start, end)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Booking findBooking(String bookingId) {
+        for (Booking b : bookings) {
+            if (b.getBookingId().equals(bookingId)) {
+                return b;
             }
         }
         return null;
     }
 
-    public void updateWorkstationStatus(String actorId, String stationId, WorkstationStatus newStatus)
-            throws StorageException {
-        Workstation station = workstations.get(stationId);
-        if (station == null) {
-            throw new IllegalArgumentException("Unknown workstation ID: " + stationId);
-        }
-        WorkstationStatus oldStatus = station.getStatus();
-        station.setStatus(newStatus);
-        repository.saveWorkstations(workstations);
-        recordAudit(actorId, "STATION_STATUS_CHANGED",
-                "Workstation " + stationId + " changed from " + oldStatus + " to " + newStatus);
-    }
-
-    private void recordAudit(String actorId, String action, String details) throws StorageException {
+    private void logAudit(String actorId, String action, String details) throws StorageException {
         String eventId = "AUD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         auditStore.append(new AuditEntry(eventId, LocalDateTime.now(), actorId, action, details));
     }
