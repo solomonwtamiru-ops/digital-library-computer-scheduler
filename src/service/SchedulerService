@@ -3,8 +3,6 @@ package service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +10,6 @@ import java.util.UUID;
 import model.AuditEntry;
 import model.Booking;
 import model.BookingStatus;
-import model.GeneralPc;
 import model.SpecializedStation;
 import model.WaitlistEntry;
 import model.Workstation;
@@ -22,22 +19,21 @@ import storage.ScheduleRepository;
 import storage.StorageException;
 
 public class SchedulerService {
-    private static final double BASE_FAIRNESS_SCORE = 100.0;
-    private static final double NO_SHOW_PENALTY = 25.0;
     private static final long MAX_GENERAL_PC_MINUTES = 180L;
     private static final long MAX_SPECIALIZED_MINUTES = 240L;
 
     private final ScheduleRepository repository;
     private final AuditLogStore auditStore;
+    private final EquitableAccessTracker accessTracker;
 
     private final Map<String, Workstation> workstations = new LinkedHashMap<>();
     private final List<Booking> bookings = new ArrayList<>();
     private final List<WaitlistEntry> waitlist = new ArrayList<>();
-    private final Map<String, Integer> noShowCounts = new HashMap<>();
 
     public SchedulerService(ScheduleRepository repository, AuditLogStore auditStore) {
         this.repository = repository;
         this.auditStore = auditStore;
+        this.accessTracker = new EquitableAccessTracker();
     }
 
     public void registerWorkstation(Workstation station, String actorId) throws StorageException {
@@ -133,7 +129,7 @@ public class SchedulerService {
         }
 
         target.setStatus(BookingStatus.CANCELED);
-        noShowCounts.merge(target.getStudentId(), 1, Integer::sum);
+        accessTracker.recordNoShow(target.getStudentId());
         logAudit(actorId, "BOOKING_NO_SHOW",
                 "Marked no-show on booking " + bookingId + " for student " + target.getStudentId());
 
@@ -141,19 +137,7 @@ public class SchedulerService {
     }
 
     public double getStudentFairnessScore(String studentId) {
-        double score = BASE_FAIRNESS_SCORE;
-
-        int noShows = noShowCounts.getOrDefault(studentId, 0);
-        score -= noShows * NO_SHOW_PENALTY;
-
-        long totalBookedMinutes = 0L;
-        for (Booking b : bookings) {
-            if (b.getStudentId().equals(studentId) && b.getStatus() == BookingStatus.CONFIRMED) {
-                totalBookedMinutes += Math.max(0L, b.getDurationMinutes());
-            }
-        }
-        score -= totalBookedMinutes * 0.05;
-        return Math.max(0.0, score);
+        return accessTracker.calculateScore(studentId, bookings);
     }
 
     public List<AlternativeSuggestion> suggestAlternatives(
@@ -219,12 +203,8 @@ public class SchedulerService {
             return;
         }
 
-        matching.sort(Comparator
-                .comparingDouble((WaitlistEntry w) -> -getStudentFairnessScore(w.getStudentId()))
-                .thenComparing(WaitlistEntry::getJoinedAt)
-                .thenComparing(WaitlistEntry::getEntryId));
-
-        for (WaitlistEntry candidate : matching) {
+        List<WaitlistEntry> ranked = accessTracker.rankCandidates(matching, bookings);
+        for (WaitlistEntry candidate : ranked) {
             if (!hasConflict(candidate.getStationId(), candidate.getRequestedStart(), candidate.getRequestedEnd())) {
                 waitlist.remove(candidate);
                 String promotedId = "BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
