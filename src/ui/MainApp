@@ -1,0 +1,179 @@
+package ui;
+
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Scanner;
+import model.AuditEntry;
+import model.Booking;
+import model.WaitlistEntry;
+import model.Workstation;
+import model.WorkstationStatus;
+import service.SchedulerService;
+import storage.AuditLogStore;
+import storage.ScheduleRepository;
+import storage.StorageException;
+
+public class MainApp {
+    public static void main(String[] args) {
+        Path dataDir = Paths.get("data");
+        ScheduleRepository repo = new ScheduleRepository(dataDir);
+        AuditLogStore auditStore = new AuditLogStore(dataDir.resolve("audit.log"));
+
+        try {
+            SchedulerService service = new SchedulerService(repo, auditStore);
+            service.seedDefaultStationsIfEmpty("SYSTEM");
+
+            System.out.println("==========================================================");
+            System.out.println("  AegisLab: Digital Library Computer Scheduling System");
+            System.out.println("==========================================================");
+
+            try (Scanner scanner = new Scanner(System.in)) {
+                boolean running = true;
+                while (running) {
+                    printMenu();
+                    System.out.print("Select option: ");
+                    String input = scanner.nextLine().trim();
+
+                    try {
+                        switch (input) {
+                            case "1" -> listStations(service.listWorkstations());
+                            case "2" -> createBookingFlow(scanner, service);
+                            case "3" -> joinWaitlistFlow(scanner, service);
+                            case "4" -> cancelBookingFlow(scanner, service);
+                            case "5" -> listBookings(service.listBookings());
+                            case "6" -> listWaitlist(service.listWaitlist());
+                            case "7" -> updateStationStatusFlow(scanner, service);
+                            case "8" -> listAuditLog(service.listAuditEntries());
+                            case "0" -> {
+                                running = false;
+                                System.out.println("State saved. Exiting AegisLab.");
+                            }
+                            default -> System.out.println("Unknown option. Enter 0-8.");
+                        }
+                    } catch (IllegalArgumentException | IllegalStateException | StorageException ex) {
+                        System.out.println("[Action Rejected] " + ex.getMessage());
+                    }
+                }
+            }
+        } catch (StorageException ex) {
+            System.err.println("Failed to initialize storage: " + ex.getMessage());
+        }
+    }
+
+    private static void printMenu() {
+        System.out.println("\n--- Main Menu ---");
+        System.out.println("1. List workstations");
+        System.out.println("2. Book a workstation");
+        System.out.println("3. Join waitlist");
+        System.out.println("4. Cancel booking (triggers fair waitlist promotion)");
+        System.out.println("5. View bookings");
+        System.out.println("6. View waitlist");
+        System.out.println("7. Update workstation status (Staff)");
+        System.out.println("8. View audit log");
+        System.out.println("0. Exit");
+    }
+
+    private static void listStations(List<Workstation> stations) {
+        if (stations.isEmpty()) {
+            System.out.println("No workstations registered.");
+            return;
+        }
+        for (Workstation w : stations) {
+            System.out.printf("  [%s] %s | Zone: %s | Category: %s | Status: %s%n",
+                    w.getStationId(), w.getLabel(), w.getZone(), w.getStationCategory(), w.getStatus());
+        }
+    }
+
+    private static void createBookingFlow(Scanner scanner, SchedulerService service) throws StorageException {
+        System.out.print("Student ID: ");
+        String studentId = scanner.nextLine().trim();
+        System.out.print("Station ID (e.g., DL-PC-01, CAD-WS-01): ");
+        String stationId = scanner.nextLine().trim();
+        LocalDateTime start = readDateTime(scanner, "Start time (YYYY-MM-DDTHH:MM, e.g., 2026-12-15T10:00): ");
+        LocalDateTime end = readDateTime(scanner, "End time (YYYY-MM-DDTHH:MM, e.g., 2026-12-15T11:30): ");
+
+        Booking booking = service.createBooking(studentId, studentId, stationId, start, end);
+        System.out.println("Confirmed booking: " + booking);
+    }
+
+    private static void joinWaitlistFlow(Scanner scanner, SchedulerService service) throws StorageException {
+        System.out.print("Student ID: ");
+        String studentId = scanner.nextLine().trim();
+        System.out.print("Station ID: ");
+        String stationId = scanner.nextLine().trim();
+        LocalDateTime start = readDateTime(scanner, "Requested start (YYYY-MM-DDTHH:MM): ");
+        LocalDateTime end = readDateTime(scanner, "Requested end (YYYY-MM-DDTHH:MM): ");
+
+        WaitlistEntry entry = service.joinWaitlist(studentId, studentId, stationId, start, end);
+        System.out.println("Added to waitlist: " + entry);
+    }
+
+    private static void cancelBookingFlow(Scanner scanner, SchedulerService service) throws StorageException {
+        System.out.print("Booking ID to cancel: ");
+        String bookingId = scanner.nextLine().trim();
+        Booking promoted = service.cancelBookingAndPromote("OPERATOR", bookingId, LocalDateTime.now());
+        System.out.println("Booking canceled.");
+        if (promoted != null) {
+            System.out.println("Auto-promoted waitlist student into new booking: " + promoted);
+        } else {
+            System.out.println("No eligible waitlist entry promoted.");
+        }
+    }
+
+    private static void listBookings(List<Booking> bookings) {
+        if (bookings.isEmpty()) {
+            System.out.println("No bookings found.");
+            return;
+        }
+        for (Booking b : bookings) {
+            System.out.println("  " + b);
+        }
+    }
+
+    private static void listWaitlist(List<WaitlistEntry> entries) {
+        if (entries.isEmpty()) {
+            System.out.println("Waitlist is empty.");
+            return;
+        }
+        for (WaitlistEntry w : entries) {
+            System.out.println("  " + w);
+        }
+    }
+
+    private static void updateStationStatusFlow(Scanner scanner, SchedulerService service) throws StorageException {
+        System.out.print("Staff/Actor ID: ");
+        String actorId = scanner.nextLine().trim();
+        System.out.print("Station ID: ");
+        String stationId = scanner.nextLine().trim();
+        System.out.print("New status (AVAILABLE, MAINTENANCE, RESERVED, OUT_OF_SERVICE): ");
+        String rawStatus = scanner.nextLine().trim().toUpperCase();
+        WorkstationStatus status = WorkstationStatus.valueOf(rawStatus);
+        service.updateWorkstationStatus(actorId, stationId, status);
+        System.out.println("Workstation status updated to " + status);
+    }
+
+    private static void listAuditLog(List<AuditEntry> entries) {
+        if (entries.isEmpty()) {
+            System.out.println("Audit log is empty.");
+            return;
+        }
+        for (AuditEntry a : entries) {
+            System.out.println("  " + a);
+        }
+    }
+
+    private static LocalDateTime readDateTime(Scanner scanner, String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String raw = scanner.nextLine().trim();
+            try {
+                return LocalDateTime.parse(raw);
+            } catch (DateTimeParseException ex) {
+                System.out.println("Invalid format. Use YYYY-MM-DDTHH:MM (e.g., 2026-12-15T14:00).");
+            }
+        }
+    }
+}
