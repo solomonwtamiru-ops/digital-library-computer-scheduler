@@ -37,3 +37,19 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
+
+# Java build outputs
+out/
+bin/
+*.class
+
+# Web frontend dependencies & build outputs
+LIBRARY-SCHEDULER-WEB/node_modules/
+LIBRARY-SCHEDULER-WEB/dist/
+node_modules/
+dist/
+
+# OS & IDE noise
+.DS_Store
+Thumbs.db
+*.log
