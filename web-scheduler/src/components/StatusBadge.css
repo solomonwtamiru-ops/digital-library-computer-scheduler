@@ -1,0 +1,85 @@
+/* Dark Portal Status Badges matching screenshot's emerald "Active" pill */
+.aegis-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.aegis-badge--compact {
+  padding: 2px 8px;
+  font-size: 0.68rem;
+}
+
+.aegis-badge__icon {
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.aegis-badge--available {
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.aegis-badge--reserved {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.aegis-badge--in-use {
+  background-color: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.35);
+}
+
+.aegis-badge--maintenance {
+  background-color: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.38);
+  border-style: dashed;
+}
+
+.aegis-badge--no-show {
+  background-color: rgba(254, 88, 35, 0.16);
+  color: #ff9c7d;
+  border-color: rgba(254, 88, 35, 0.45);
+}
+
+.aegis-badge--muted {
+  background-color: rgba(148, 163, 184, 0.1);
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.aegis-badge--demand-low {
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.aegis-badge--demand-moderate {
+  background-color: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.35);
+}
+
+.aegis-badge--demand-high {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.aegis-badge--demand-peak {
+  background-color: rgba(254, 88, 35, 0.18);
+  color: #ff9c7d;
+  border-color: rgba(254, 88, 35, 0.5);
+}

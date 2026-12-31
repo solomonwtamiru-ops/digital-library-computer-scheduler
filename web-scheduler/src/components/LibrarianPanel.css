@@ -1,0 +1,251 @@
+.librarian-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.librarian-header,
+.audit-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.librarian-header .card-subtitle,
+.audit-header .card-subtitle {
+  margin-bottom: 0;
+}
+
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 1100px) {
+  .admin-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.admin-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  background-color: #0e383f;
+  border: 1px solid #1f4d54;
+  border-radius: var(--radius-md);
+}
+
+.admin-kpi--accent {
+  border-color: #fe5823;
+  background-color: rgba(254, 88, 35, 0.12);
+}
+
+.admin-kpi__label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8aa8ac;
+}
+
+.admin-kpi__value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.admin-kpi--accent .admin-kpi__value {
+  color: #ff9c7d;
+}
+
+.admin-kpi__sub {
+  font-size: 0.7rem;
+  color: #b9d0d3;
+}
+
+/* Demo Controls Strip (Deep Blue Callout matching screenshot) */
+.demo-toolbar {
+  margin-top: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  background-color: #0a2845;
+  color: #dbeafe;
+  border: 1px solid #2563a8;
+  border-radius: var(--radius-md);
+}
+
+.demo-toolbar__info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 260px;
+}
+
+.demo-toolbar__badge {
+  padding: 2px 7px;
+  border-radius: 3px;
+  background-color: #fe5823;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.demo-toolbar__text {
+  font-size: var(--text-xs);
+  color: #dbeafe;
+}
+
+.demo-toolbar__offset {
+  color: #fcd34d;
+}
+
+.demo-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Audit Log Controls & Table */
+.audit-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.audit-control-group--grow {
+  flex: 1 1 220px;
+}
+
+.audit-select,
+.audit-search {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-input);
+  color: #eef4f5;
+  font-family: inherit;
+  font-size: var(--text-xs);
+}
+
+.audit-search::placeholder {
+  color: #6f9297;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid #1f4d54;
+  border-radius: var(--radius-md);
+}
+
+.audit-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.audit-table th,
+.audit-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #1b454c;
+  text-align: left;
+  vertical-align: top;
+}
+
+.audit-table thead th {
+  background-color: #131926;
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid #2d6670;
+}
+
+.audit-table tbody tr {
+  background-color: #0b2f35;
+}
+
+.audit-table tbody tr:nth-child(even) {
+  background-color: #0e383f;
+}
+
+.audit-cell-time {
+  white-space: nowrap;
+  color: #9bb8bc;
+}
+
+.audit-cell-strong {
+  font-weight: 700;
+  color: #7fd4dc;
+  white-space: nowrap;
+}
+
+.audit-cell-detail {
+  color: #d6e6e8;
+}
+
+.audit-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid #2d6670;
+  background-color: #131926;
+  color: #e2e8f0;
+}
+
+.audit-tag--no_show_auto_released {
+  background-color: rgba(254, 88, 35, 0.16);
+  color: #ff9c7d;
+  border-color: rgba(254, 88, 35, 0.45);
+}
+
+.audit-tag--check_in {
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.audit-tag--booking_created {
+  background-color: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.35);
+}
+
+.audit-tag--maintenance_on,
+.audit-tag--maintenance_off {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.audit-tag--conflict_prevented {
+  background-color: rgba(254, 88, 35, 0.18);
+  color: #ff9c7d;
+  border-color: rgba(254, 88, 35, 0.5);
+}
