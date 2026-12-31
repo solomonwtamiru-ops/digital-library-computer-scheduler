@@ -1,0 +1,241 @@
+/* Shaggar Institute of Technology (SIT) Dark Portal Theme — WCAG 2.1 AA Design Tokens
+ * Matched to SIT Portal: deep navy navbar (#131926), deep forest-teal page (#072023),
+ * elevated teal cards (#0b2f35), subtle borders (#1f4d54), orange accent (#FE5823),
+ * emerald Active pill (#34d399), and deep blue info callout (#0a2845 / #1d4e89).
+ */
+:root {
+  /* SIT Brand Palette */
+  --color-sit-orange: #fe5823;
+  --color-sit-orange-hover: #e04716;
+  --color-sit-teal: #0d4853;
+  --color-sit-teal-dark: #072023;
+  --color-sit-teal-hover: #144a53;
+  --color-sit-soft-teal: #62b6bd;
+  --color-sit-ice-teal: #113a41;
+  --color-sit-gold: #eebe41;
+  --color-sit-sky: #4dc8fe;
+
+  /* Dark Portal Surfaces */
+  --color-bg-page: #072023;
+  --color-bg-surface: #0b2f35;
+  --color-bg-subtle: #0e383f;
+  --color-bg-zebra: #0d3339;
+  --color-bg-header: #131926;
+  --color-bg-callout: #0a2845;
+  --color-bg-input: #082529;
+
+  /* High-Contrast Dark Mode Text (>= 4.5:1 WCAG AA) */
+  --color-text-primary: #eef4f5;
+  --color-text-secondary: #b9d0d3;
+  --color-text-muted: #8aa8ac;
+  --color-text-inverse: #ffffff;
+  --color-text-callout-accent: #fbbf24;
+
+  /* Borders & Rules */
+  --color-border: #1f4d54;
+  --color-border-table: #1b454c;
+  --color-border-strong: #2d6670;
+  --color-border-rule: #2d6670;
+  --color-border-info: #2563a8;
+
+  /* Interactive & Focus */
+  --color-accent: #fe5823;
+  --color-accent-hover: #e04716;
+  --color-link: #7fd4dc;
+  --color-focus-ring: #fe5823;
+
+  /* Typography */
+  --font-sans: 'Poppins', 'Century Gothic', 'Times New Roman', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+
+  /* Spacing & Radii */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.22);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.52);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color-scheme: dark;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Global WCAG 2.1 AA Focus Ring */
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Skip to main content link */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: var(--space-4);
+  z-index: 1000;
+  background-color: var(--color-sit-orange);
+  color: #ffffff;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+}
+
+.skip-link:focus {
+  top: var(--space-3);
+}
+
+/* Screen-reader only utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Layout Helpers */
+.container {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 var(--space-4);
+}
+
+.flex-between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.flex-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Shared Dark Teal Card & Outlined Pill Buttons */
+.card {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.card-subtitle {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-primary {
+  background-color: var(--color-sit-orange);
+  color: #ffffff;
+  border-color: var(--color-sit-orange);
+}
+
+.btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
+  background-color: var(--color-sit-orange-hover);
+  border-color: var(--color-sit-orange-hover);
+}
+
+.btn-secondary {
+  background-color: #0e383f;
+  color: #eef4f5;
+  border-color: var(--color-border-strong);
+}
+
+.btn-secondary:hover:not(:disabled):not([aria-disabled='true']) {
+  background-color: #154c56;
+  border-color: #4f9aa5;
+  color: #ffffff;
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: var(--text-xs);
+}
+
+.btn[aria-disabled='true'],
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

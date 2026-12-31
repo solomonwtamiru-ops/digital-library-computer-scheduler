@@ -1,0 +1,209 @@
+.policy-modal {
+  max-width: 680px;
+}
+
+.policy-modal__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.policy-modal__logo {
+  flex-shrink: 0;
+  height: 38px;
+  width: auto;
+  object-fit: contain;
+}
+
+.policy-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.policy-stamp-banner {
+  padding: 10px 14px;
+  background-color: #0a2845;
+  color: #ffffff;
+  border: 1px solid #2563a8;
+  border-radius: var(--radius-md);
+}
+
+.policy-stamp-banner__tag {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #93c5fd;
+  margin-bottom: 2px;
+}
+
+.policy-stamp-banner__titles {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.policy-mission-quote {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid #fe5823;
+  background-color: #082529;
+  font-size: var(--text-xs);
+  font-style: italic;
+  color: #d6e6e8;
+  line-height: 1.55;
+}
+
+.policy-dd-sub {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #8aa8ac;
+}
+
+.policy-rules-item--emphasized {
+  background-color: #0a2845;
+  color: #dbeafe;
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid #2563a8;
+  list-style-position: inside;
+  margin-left: -18px;
+}
+
+.policy-section {
+  padding: var(--space-3) var(--space-4);
+  background-color: #0e383f;
+  border: 1px solid #1f4d54;
+  border-radius: var(--radius-md);
+}
+
+.policy-section__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #7fd4dc;
+}
+
+.policy-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+@media (max-width: 520px) {
+  .policy-dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+.policy-dl dt {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #8aa8ac;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.policy-dl dd {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.policy-rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: #d6e6e8;
+}
+
+.policy-gov-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 560px) {
+  .policy-gov-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.policy-gov-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background-color: #082529;
+  border: 1px solid #1f4d54;
+  border-top: 2px solid #fe5823;
+  border-radius: var(--radius-sm);
+}
+
+.policy-gov-card__label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8aa8ac;
+}
+
+.policy-gov-card__name {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.policy-gov-card__role {
+  font-size: var(--text-xs);
+  color: #b9d0d3;
+}
+
+.policy-team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 520px) {
+  .policy-team-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.policy-team-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  background-color: #082529;
+  border: 1px solid #1f4d54;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+}
+
+.policy-team-item__name {
+  font-weight: 700;
+  color: #eef4f5;
+}
+
+.policy-team-item__id {
+  font-weight: 600;
+  color: #7fd4dc;
+}
